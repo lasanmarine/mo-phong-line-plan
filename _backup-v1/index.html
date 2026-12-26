@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mô phỏng Đường hình Tàu thủy</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand" aria-hidden="true">
+    <svg width="38" height="26" viewBox="0 0 38 26" fill="none" stroke="currentColor" stroke-width="1.6">
+      <path d="M2 4 H30 L36 4" /><path d="M2 4 V14 Q4 22 14 22 H26 Q33 22 36 4" />
+      <path d="M2 14 H33" stroke-dasharray="3 2" /><path d="M12 2 V24 M22 2 V24" stroke-width="0.8" />
+    </svg>
+    <span>LINES&nbsp;PLAN</span>
+  </div>
+  <div class="title-cell">
+    <h1>Mô phỏng Bản vẽ Đường hình Tàu thủy</h1>
+    <p>Ba hình chiếu · sườn, đường nước, cắt dọc · mô hình 3D · bảng tọa độ</p>
+  </div>
+  <div class="preset-cell">
+    <label class="cell-label" for="preset">Mẫu tàu</label>
+    <select id="preset"></select>
+  </div>
+  <div>
+    <span class="cell-label">Lpp × B × T</span>
+    <span class="cell-value" id="tb-dims">—</span>
+  </div>
+  <div>
+    <span class="cell-label">Giao diện</span>
+    <button class="icon-btn" id="theme-btn" type="button">Sáng / Tối</button>
+  </div>
+</header>
+
+<div class="app">
+  <!-- ====================== CỘT THÔNG SỐ ====================== -->
+  <aside class="panel" aria-label="Thông số tàu">
+    <div class="panel-inner">
+      <section>
+        <h2>Tính năng tại ĐNTK</h2>
+        <div class="hydro" id="hydro"></div>
+        <div id="warnings"></div>
+      </section>
+      <div id="params"></div>
+      <div class="panel-actions">
+        <button class="btn" id="reset-btn" type="button">Khôi phục mẫu</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ====================== VÙNG CHÍNH ====================== -->
+  <main class="main" id="main" data-tab="split">
+    <nav class="tabs" role="tablist" aria-label="Chế độ xem">
+      <button role="tab" data-tab="split" aria-selected="true">2D + 3D</button>
+      <button role="tab" data-tab="2d" aria-selected="false">Bản vẽ 2D</button>
+      <button role="tab" data-tab="3d" aria-selected="false">Mô hình 3D</button>
+      <button role="tab" data-tab="table" aria-selected="false">Bảng tọa độ</button>
+      <button role="tab" data-tab="theory" aria-selected="false">Lý thuyết</button>
+      <button role="tab" data-tab="quiz" aria-selected="false">Kiểm tra</button>
+    </nav>
+
+    <section class="selector" id="selector" aria-label="Chọn đường hình">
+      <div class="sel-controls">
+        <div class="seg" role="group" aria-label="Họ đường">
+          <button type="button" data-fam="st" aria-pressed="true"><i class="swatch sw-st"></i>Sườn</button>
+          <button type="button" data-fam="wl" aria-pressed="false"><i class="swatch sw-wl"></i>Đường nước</button>
+          <button type="button" data-fam="bt" aria-pressed="false"><i class="swatch sw-bt"></i>Cắt dọc</button>
+        </div>
+        <button class="btn" id="prev-btn" type="button" aria-label="Đường trước">◀</button>
+        <select class="btn" id="member" aria-label="Chọn đường"></select>
+        <button class="btn" id="next-btn" type="button" aria-label="Đường sau">▶</button>
+        <button class="btn" id="play-btn" type="button" aria-pressed="false">Quét lần lượt</button>
+        <button class="btn" id="clear-btn" type="button">Bỏ chọn</button>
+      </div>
+      <div class="sel-info" id="sel-info" aria-live="polite"></div>
+    </section>
+
+    <!-- Bảng tọa độ -->
+    <section class="page page-table" id="page-table" hidden>
+      <div class="table-bar">
+        <p>Bảng tọa độ đường hình (offset table). Nửa chiều rộng đo từ mặt phẳng đối xứng; chiều cao đo từ mặt phẳng cơ bản. Nhấp vào một ô để xem điểm đó trên ba hình chiếu và mô hình 3D.</p>
+        <label class="check" style="margin:0">Đơn vị
+          <select class="btn" id="unit"><option value="mm">mm</option><option value="m">m</option></select>
+        </label>
+        <button class="btn" id="copy-csv" type="button">Sao chép CSV</button>
+        <button class="btn local-only" id="dl-csv" type="button">Tải CSV</button>
+      </div>
+      <div class="table-scroll" id="offset-table"></div>
+    </section>
+
+    <!-- Vùng làm việc 2D / 3D -->
+    <div class="workspace" id="workspace" data-layout="split">
+      <section class="pane pane-2d" aria-label="Bản vẽ đường hình 2D">
+        <div class="pane-bar">
+          <span class="label">Bản vẽ 2D</span>
+          <div class="seg" role="group" aria-label="Phóng tới hình chiếu">
+            <button type="button" data-fit="all">Toàn bộ</button>
+            <button type="button" data-fit="profile">HC đứng</button>
+            <button type="button" data-fit="plan">HC bằng</button>
+            <button type="button" data-fit="body">HC cạnh</button>
+          </div>
+          <span class="spacer"></span>
+          <button class="chip" type="button" data-layer="showSt" aria-pressed="true"><i class="swatch sw-st"></i>Sườn</button>
+          <button class="chip" type="button" data-layer="showWl" aria-pressed="true"><i class="swatch sw-wl"></i>Đường nước</button>
+          <button class="chip" type="button" data-layer="showBt" aria-pressed="true"><i class="swatch sw-bt"></i>Cắt dọc</button>
+          <button class="chip" type="button" data-layer="grid" aria-pressed="true">Vết mặt cắt</button>
+          <button class="chip" type="button" data-layer="guides" aria-pressed="true"><i class="swatch sw-guide"></i>Đường dóng</button>
+          <button class="chip" type="button" data-layer="labels" aria-pressed="true">Nhãn</button>
+          <button class="btn local-only" id="png-btn" type="button">Lưu PNG</button>
+        </div>
+        <div class="canvas-wrap"><canvas id="sheet" aria-label="Bản vẽ ba hình chiếu"></canvas></div>
+        <div class="status" id="status">Nhấp vào một đường để chọn · lăn chuột để phóng to · kéo để di chuyển · nhấp đúp để xem toàn bộ</div>
+      </section>
+
+      <section class="pane pane-3d" aria-label="Mô hình 3D">
+        <div class="pane-bar">
+          <span class="label">Mô hình 3D</span>
+          <div class="seg" role="group" aria-label="Chế độ hiển thị 3D">
+            <button type="button" data-mode3="hull" aria-pressed="true" title="Bề mặt vỏ tàu cùng các đường hình">Vỏ tàu</button>
+            <button type="button" data-mode3="lines" aria-pressed="false" title="Bỏ bề mặt, chỉ giữ khung đường: sườn, đường nước, cắt dọc, mép boong, sống">Chỉ đường</button>
+            <button type="button" data-mode3="points" aria-pressed="false" title="Các điểm giao chính là số liệu trong bảng tọa độ">Điểm tọa độ</button>
+          </div>
+          <div class="seg" role="group" aria-label="Hướng nhìn">
+            <button type="button" data-view="persp">Phối cảnh</button>
+            <button type="button" data-view="side" title="Nhìn từ mạn – phép chiếu song song">Nhìn mạn = HC đứng</button>
+            <button type="button" data-view="top" title="Nhìn từ trên – phép chiếu song song">Nhìn trên = HC bằng</button>
+            <button type="button" data-view="bow" title="Nhìn từ mũi – phép chiếu song song">Nhìn mũi = HC cạnh</button>
+          </div>
+          <span class="spacer"></span>
+          <button class="chip" type="button" data-opt3="lines" aria-pressed="true">Đường hình</button>
+          <button class="chip" type="button" data-opt3="water" aria-pressed="true">Mặt nước</button>
+          <button class="chip" type="button" data-opt3="planes" aria-pressed="false">3 mặt phẳng cơ bản</button>
+          <button class="chip" type="button" data-opt3="transparent" aria-pressed="false">Vỏ trong suốt</button>
+          <button class="chip" type="button" data-opt3="paint" aria-pressed="false">Màu sơn</button>
+          <button class="chip" type="button" data-opt3="deck" aria-pressed="true">Boong</button>
+        </div>
+        <div class="view3d" id="view3d">
+          <div class="legend3d"><span class="pt-hint" hidden><i class="dot sw-wl"></i>nửa chiều rộng (sườn × đường nước) <i class="dot sw-bt"></i>chiều cao (sườn × cắt dọc) <i class="dot sw-ink"></i>mép boong, sống · Rê chuột lên điểm để xem tọa độ, nhấp để chọn</span><span>Kéo trái: xoay</span><span>Kéo phải / Shift+kéo: di chuyển</span><span>Lăn chuột: phóng to</span></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Lý thuyết -->
+    <section class="page" id="page-theory" hidden>
+      <article class="page-pad theory">
+        <h2>Đọc hiểu bản vẽ đường hình</h2>
+        <p class="lead">Tài liệu tóm tắt cho sinh viên ngành Kỹ thuật tàu thủy và thợ đóng tàu. Các nút trong từng mục sẽ chuyển sang phần mô phỏng tương ứng để quan sát trực tiếp.</p>
+
+        <h3><span class="no">1</span>Bản vẽ đường hình là gì?</h3>
+        <p>Bản vẽ đường hình (lines plan) xác định hình dạng bề mặt lý thuyết của vỏ tàu. Bề mặt vỏ là một mặt cong không gian, không thể mô tả bằng vài kích thước. Vì vậy người ta cắt vỏ tàu bằng ba họ mặt phẳng song song với ba mặt phẳng tọa độ cơ bản, rồi biểu diễn các giao tuyến trên ba hình chiếu vuông góc.</p>
+        <p>Mọi công việc tiếp theo đều dựa vào bản vẽ này: tính thủy tĩnh và ổn định, tính sức cản, thiết kế kết cấu, phóng dạng và hạ liệu tại xưởng.</p>
+        <div class="note">Với tàu vỏ thép, đường hình thường vẽ theo mặt lý thuyết (mặt ngoài khung sườn, tức mặt trong của tôn vỏ). Với tàu gỗ và composite, cần đọc ghi chú trên bản vẽ để biết đường hình vẽ theo mặt trong hay mặt ngoài vỏ.</div>
+
+        <h3><span class="no">2</span>Ba mặt phẳng tọa độ cơ bản</h3>
+        <ul>
+          <li><b>Mặt phẳng đối xứng</b> (mặt phẳng dọc tâm): chia tàu thành hai nửa trái, phải giống nhau. Vết của nó là <b>đường tâm (ĐT)</b>. Nửa chiều rộng y được đo từ mặt phẳng này.</li>
+          <li><b>Mặt phẳng cơ bản</b>: mặt phẳng nằm ngang đi qua mép dưới của ki tại sườn giữa. Vết của nó là <b>đường cơ bản (ĐCB)</b>. Chiều cao z được đo từ mặt phẳng này.</li>
+          <li><b>Mặt phẳng sườn giữa</b>: mặt phẳng ngang thân, vuông góc với hai mặt phẳng trên, đi qua trung điểm chiều dài Lpp. Vị trí dọc x được đo từ đường vuông góc đuôi (AP).</li>
+        </ul>
+        <div class="try"><button class="btn primary" type="button" data-demo="planes">Xem 3 mặt phẳng trên mô hình 3D</button></div>
+
+        <h3><span class="no">3</span>Ba họ đường hình</h3>
+        <div class="wide">
+        <table>
+          <thead><tr><th>Họ đường</th><th>Mặt phẳng cắt</th><th>Hiện hình dạng thật trên</th><th>Trên hai hình chiếu còn lại</th></tr></thead>
+          <tbody>
+            <tr><td><span class="swatch sw-st"></span> <b>Sườn lý thuyết</b> (S0 … S10)</td><td>Vuông góc trục dọc tàu, x = hằng số</td><td>Hình chiếu cạnh</td><td>Đoạn thẳng đứng trên hình chiếu đứng và hình chiếu bằng</td></tr>
+            <tr><td><span class="swatch sw-wl"></span> <b>Đường nước</b> (ĐN)</td><td>Song song mặt phẳng cơ bản, z = hằng số</td><td>Hình chiếu bằng</td><td>Đoạn thẳng nằm ngang trên hình chiếu đứng và hình chiếu cạnh</td></tr>
+            <tr><td><span class="swatch sw-bt"></span> <b>Cắt dọc</b> (CD)</td><td>Song song mặt phẳng đối xứng, y = hằng số</td><td>Hình chiếu đứng</td><td>Đoạn thẳng nằm ngang trên hình chiếu bằng, đoạn thẳng đứng trên hình chiếu cạnh</td></tr>
+          </tbody>
+        </table>
+        </div>
+        <p><b>Quy tắc cần nhớ:</b> mỗi đường chỉ hiện hình dạng thật trên đúng một hình chiếu. Trên hai hình chiếu còn lại nó suy biến thành đoạn thẳng, chính là vết của mặt phẳng cắt.</p>
+        <div class="try">
+          <button class="btn" type="button" data-demo="st">Chọn một sườn</button>
+          <button class="btn" type="button" data-demo="wl">Chọn một đường nước</button>
+          <button class="btn" type="button" data-demo="bt">Chọn một cắt dọc</button>
+        </div>
+        <p>Ngoài ba họ trên, bản vẽ còn có các đường bao: <b>đường sống</b> (ki, sống đuôi, sống mũi), <b>đường mép boong</b> (đường cong dọc boong trên hình chiếu đứng), <b>vách đuôi transom</b>, và thường có thêm <b>đường chéo</b> (giao tuyến với mặt phẳng nghiêng đi qua đường tâm) dùng để kiểm tra độ trơn vùng hông tàu.</p>
+
+        <h3><span class="no">4</span>Sườn lý thuyết và đường nước thiết kế</h3>
+        <p>Chiều dài giữa hai đường vuông góc Lpp được chia thành 10 (hoặc 20) khoảng bằng nhau. Sườn 0 nằm tại đường vuông góc đuôi AP, sườn 10 tại đường vuông góc mũi FP, sườn 5 là sườn giữa. Ở hai đầu tàu hình dạng thay đổi nhanh nên thêm các sườn phụ ½, 1½, 8½, 9½.</p>
+        <p>Sườn lý thuyết khác với sườn kết cấu (khung sườn thật, khoảng cách thường 500–600 mm với tàu cá). Khi thi công, hình dạng của từng khung sườn thật được nội suy từ đường hình.</p>
+        <p>Đường nước thiết kế (ĐNTK) là đường nước tại chiều chìm thiết kế T. Các đường nước khác thường cách đều nhau từ đường cơ bản, ví dụ T/4, 2T/4, 3T/4, và tiếp tục lên đến mép boong.</p>
+        <div class="note">Trong mô phỏng này, AP đặt tại vách đuôi transom và FP tại giao điểm của sống mũi với ĐNTK. Phần mũi nghiêng nhô ra phía trước FP.</div>
+
+        <h3><span class="no">5</span>Ba hình chiếu và cách bố trí</h3>
+        <ul>
+          <li><b>Hình chiếu đứng</b> (profile, sheer plan): nhìn từ mạn tàu. Thấy hình dạng thật của các cắt dọc, đường sống, sống mũi, transom và đường mép boong.</li>
+          <li><b>Hình chiếu bằng</b> (half-breadth plan): nhìn từ trên xuống. Vì tàu đối xứng nên chỉ vẽ một nửa. Thấy hình dạng thật của các đường nước và đường mép boong.</li>
+          <li><b>Hình chiếu cạnh</b> (body plan): nhìn dọc trục tàu. Nửa trái vẽ các sườn phần đuôi (S0 đến S5), nửa phải vẽ các sườn phần mũi (S5 đến S10).</li>
+        </ul>
+        <p>Hình chiếu cạnh đặt ngang hàng với hình chiếu đứng nên các đường nước dóng ngang được giữa hai hình. Hình chiếu bằng đặt dưới hình chiếu đứng nên các sườn dóng thẳng đứng được giữa hai hình.</p>
+        <div class="try"><button class="btn primary" type="button" data-demo="views">So sánh hình chiếu với hướng nhìn 3D</button></div>
+
+        <h3><span class="no">6</span>Sự tương ứng giữa các hình chiếu và đường dóng</h3>
+        <p>Mỗi điểm trên vỏ tàu có ba tọa độ (x, y, z). Mỗi hình chiếu chỉ cho thấy hai tọa độ: hình chiếu đứng (x, z), hình chiếu bằng (x, y), hình chiếu cạnh (y, z). Vì vậy một giao điểm phải xuất hiện đúng vị trí trên các hình chiếu:</p>
+        <ul>
+          <li><b>Sườn × đường nước</b>: nửa chiều rộng y trên hình chiếu bằng bằng nửa chiều rộng trên hình chiếu cạnh. Chuyển kích thước bằng đường dóng qua đường phân giác 45° hoặc bằng com-pa.</li>
+          <li><b>Sườn × cắt dọc</b>: chiều cao z trên hình chiếu đứng bằng chiều cao trên hình chiếu cạnh (dóng ngang).</li>
+          <li><b>Đường nước × cắt dọc</b>: vị trí x trên hình chiếu bằng bằng vị trí x trên hình chiếu đứng (dóng thẳng đứng).</li>
+        </ul>
+        <p>Nếu các điểm không khớp nhau, hoặc đường cong đi qua chúng không trơn, thì đường hình chưa trơn và phải chỉnh lại. Công việc này gọi là <b>làm trơn đường hình</b> (fairing).</p>
+        <div class="try"><button class="btn primary" type="button" data-demo="guides">Bật đường dóng và chọn đường nước ĐN2</button></div>
+
+        <h3><span class="no">7</span>Bảng tọa độ đường hình</h3>
+        <p>Bảng tọa độ (offset table) ghi bằng số các kích thước đo trên bản vẽ, thường tính bằng mm:</p>
+        <ul>
+          <li><b>Nửa chiều rộng</b>: mỗi hàng là một đường nước (và mép boong), mỗi cột là một sườn. Đo từ mặt phẳng đối xứng.</li>
+          <li><b>Chiều cao</b>: mỗi hàng là một cắt dọc, đường sống hoặc mép boong. Đo từ mặt phẳng cơ bản.</li>
+          <li>Ô có dấu “—” nghĩa là đường đó không cắt sườn đó (ví dụ đường nước thấp không tới được transom).</li>
+        </ul>
+        <p>Bảng tọa độ dùng để phóng dạng tỉ lệ 1:1 trên sàn phóng dạng, làm dưỡng sườn, nhập vào phần mềm CAD/CAM để cắt tôn, và tính toán thủy tĩnh (đường cong Bonjean).</p>
+        <div class="try"><button class="btn primary" type="button" data-demo="table">Mở bảng tọa độ</button> <button class="btn" type="button" data-demo="points">Xem các điểm tọa độ trên 3D</button></div>
+
+        <h3><span class="no">8</span>Các hệ số hình dáng</h3>
+        <p><span class="formula">Cb = V / (L·B·T)</span> hệ số béo thể tích (béo chung)</p>
+        <p><span class="formula">Cm = Am / (B·T)</span> hệ số béo sườn giữa, Am là diện tích sườn giữa dưới ĐNTK</p>
+        <p><span class="formula">Cp = V / (Am·L) = Cb / Cm</span> hệ số béo lăng trụ (béo dọc)</p>
+        <p><span class="formula">Cwp = Awp / (L·B)</span> hệ số béo đường nước, Awp là diện tích mặt đường nước thiết kế</p>
+        <p>Các hệ số này được tính tự động ở cột bên trái. Thử tăng “Độ béo sườn giữa Cm” và quan sát các sườn chuyển từ dạng chữ V sang dạng chữ U trên hình chiếu cạnh.</p>
+
+        <h3><span class="no">9</span>Trình tự đọc và phóng dạng tại xưởng</h3>
+        <ol>
+          <li>Kẻ đường cơ bản và đường tâm trên sàn phóng dạng; kiểm tra độ thẳng và độ vuông góc.</li>
+          <li>Kẻ vị trí các sườn, đường nước, cắt dọc theo kích thước trên bản vẽ.</li>
+          <li>Đặt các điểm theo bảng tọa độ, dùng thước dẻo và quả chặn để vẽ đường cong trơn qua các điểm.</li>
+          <li>Kiểm tra chéo giữa ba hình chiếu bằng các đường dóng. Điểm nào làm đường cong gãy khúc thì chỉnh lại.</li>
+          <li>Từ hình chiếu cạnh đã làm trơn, lấy hình dạng từng sườn để làm dưỡng và uốn khung sườn; trừ chiều dày tôn vỏ khi cần.</li>
+        </ol>
+      </article>
+    </section>
+
+    <!-- Kiểm tra kiến thức -->
+    <section class="page" id="page-quiz" hidden>
+      <div class="quiz">
+        <div class="canvas-wrap"><canvas id="quiz-sheet" aria-label="Hình minh họa câu hỏi"></canvas></div>
+        <div class="quiz-card" id="quiz-card"></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script src="lib/three.min.js"></script>
+<script>window.THREE || document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"><\/script>');</script>
+<script src="js/hull.js"></script>
+<script src="js/draw2d.js"></script>
+<script src="js/view3d.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
